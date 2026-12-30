@@ -399,6 +399,7 @@ export class GameEngine {
   setPaused(p: boolean) {
     this.paused = p;
     if (p) {
+      this.keys.clear();
       this.joyActive = false;
       this.joyDx = 0;
       this.joyDy = 0;

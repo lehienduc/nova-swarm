@@ -45,6 +45,8 @@ export class GameUI {
   private toastTimer = 0;
 
   private pendingChoices: UpgradeChoice[] = [];
+  private selectedChoiceIdx = 0;
+  private activeModalKind: 'none' | 'levelup' | 'chest' | 'pause' | 'revive' | 'summary' | 'ad' = 'none';
   private pendingSummary: RunSummary | null = null;
 
   constructor(root: HTMLElement, save: SaveManager, engine: GameEngine) {
@@ -58,7 +60,90 @@ export class GameUI {
     });
 
     this.root.addEventListener('click', (e) => this.handleClick(e));
+    window.addEventListener('keydown', (e) => this.handleKeyDown(e));
     this.renderLobby();
+  }
+
+  private handleKeyDown(e: KeyboardEvent) {
+    if (!this.inGame) return;
+    const key = e.key;
+
+    if (this.activeModalKind === 'levelup' && this.pendingChoices.length > 0) {
+      const len = this.pendingChoices.length;
+      if (key === 'ArrowLeft' || key === 'ArrowUp' || key.toLowerCase() === 'a') {
+        e.preventDefault();
+        this.selectedChoiceIdx = (this.selectedChoiceIdx + len - 1) % len;
+        sfx.click();
+        this.modalHtml = this.buildLevelUpModal(this.pendingChoices);
+        this.renderHud();
+      } else if (key === 'ArrowRight' || key === 'ArrowDown' || key.toLowerCase() === 'd') {
+        e.preventDefault();
+        this.selectedChoiceIdx = (this.selectedChoiceIdx + 1) % len;
+        sfx.click();
+        this.modalHtml = this.buildLevelUpModal(this.pendingChoices);
+        this.renderHud();
+      } else if (key === 'Enter' || key === ' ') {
+        e.preventDefault();
+        this.pickUpgradeByIndex(this.selectedChoiceIdx);
+      } else if (key === '1' || key === '2' || key === '3') {
+        const idx = Number(key) - 1;
+        if (idx >= 0 && idx < len) {
+          e.preventDefault();
+          this.pickUpgradeByIndex(idx);
+        }
+      }
+      return;
+    }
+
+    if (this.activeModalKind === 'chest' && (key === 'Enter' || key === ' ' || key === 'Escape')) {
+      e.preventDefault();
+      this.activeModalKind = 'none';
+      this.modalHtml = '';
+      this.engine.setPaused(false);
+      this.renderHud();
+      return;
+    }
+
+    if (this.activeModalKind === 'pause' && (key === 'Escape' || key === 'Enter')) {
+      e.preventDefault();
+      this.activeModalKind = 'none';
+      this.modalHtml = '';
+      this.engine.setPaused(false);
+      this.renderHud();
+      return;
+    }
+
+    if (this.activeModalKind === 'none' && key === 'Escape') {
+      e.preventDefault();
+      this.openPauseModal();
+    }
+  }
+
+  private pickUpgradeByIndex(idx: number) {
+    const choice = this.pendingChoices[idx];
+    if (!choice) return;
+    sfx.click();
+    this.pendingChoices = [];
+    this.activeModalKind = 'none';
+    this.modalHtml = '';
+    this.engine.applyUpgrade(choice);
+  }
+
+  private openPauseModal() {
+    this.engine.setPaused(true);
+    this.activeModalKind = 'pause';
+    this.modalHtml = `
+      <div class="modal-backdrop">
+        <div class="modal-card">
+          <h2 class="modal-title">GAME PAUSED</h2>
+          <div class="modal-actions-col">
+            <button class="btn-primary btn-full" data-action="resume-game">RESUME BATTLE [ESC]</button>
+            <button class="btn-ghost btn-full" data-action="quit-to-lobby">Abandon Run</button>
+          </div>
+        </div>
+      </div>
+    `;
+    this.renderHud();
   }
 
   showToast(msg: string) {
@@ -90,11 +175,14 @@ export class GameUI {
 
   onLevelUp(choices: UpgradeChoice[]) {
     this.pendingChoices = choices;
+    this.selectedChoiceIdx = 0;
+    this.activeModalKind = 'levelup';
     this.modalHtml = this.buildLevelUpModal(choices);
     this.renderHud();
   }
 
   onChestOpen(rewards: UpgradeChoice[], bonusGold: number) {
+    this.activeModalKind = 'chest';
     this.modalHtml = `
       <div class="modal-backdrop">
         <div class="modal-card modal-gold">
@@ -130,6 +218,7 @@ export class GameUI {
   }
 
   onRevivePrompt(revivesLeft: number) {
+    this.activeModalKind = 'revive';
     this.modalHtml = `
       <div class="modal-backdrop">
         <div class="modal-card">
@@ -166,6 +255,7 @@ export class GameUI {
       })
       .catch(() => {});
 
+    this.activeModalKind = 'summary';
     this.modalHtml = this.buildSummaryModal(summary);
     this.renderHud();
   }
@@ -176,14 +266,16 @@ export class GameUI {
         <div class="modal-card modal-wide">
           <div class="modal-badge">LEVEL UP · LV.${this.hud?.level || 2}</div>
           <h2 class="modal-title">SELECT AN UPGRADE</h2>
+          <div class="kbd-hint">Use <b>← →</b> + <b>ENTER</b> or press <b>1 / 2 / 3</b></div>
           <div class="choice-grid">
             ${choices
               .map((c, idx) => {
                 const rc = RARITY_CONFIG[c.rarity];
+                const focused = idx === this.selectedChoiceIdx;
                 return `
-                  <button class="choice-card rarity-${c.rarity}" data-action="pick-upgrade" data-idx="${idx}" style="--accent:${rc.color}">
+                  <button class="choice-card rarity-${c.rarity} ${focused ? 'kbd-focused' : ''}" data-action="pick-upgrade" data-idx="${idx}" style="--accent:${rc.color}">
                     <div class="choice-top">
-                      <span class="choice-rarity" style="color:${rc.color}">${c.kind === 'evo' ? '⚡ EVOLUTION' : c.isNew ? 'NEW' : rc.label}</span>
+                      <span class="choice-rarity" style="color:${rc.color}">[${idx + 1}] ${c.kind === 'evo' ? '⚡ EVOLUTION' : c.isNew ? 'NEW' : rc.label}</span>
                       <span class="choice-lvl">Lv.${c.level}/${c.maxLevel}</span>
                     </div>
                     <div class="choice-icon">${c.icon}</div>
@@ -998,22 +1090,11 @@ export class GameUI {
       }
       // In-game actions
       case 'pause-game': {
-        this.engine.setPaused(true);
-        this.modalHtml = `
-          <div class="modal-backdrop">
-            <div class="modal-card">
-              <h2 class="modal-title">GAME PAUSED</h2>
-              <div class="modal-actions-col">
-                <button class="btn-primary btn-full" data-action="resume-game">RESUME BATTLE</button>
-                <button class="btn-ghost btn-full" data-action="quit-to-lobby">Abandon Run</button>
-              </div>
-            </div>
-          </div>
-        `;
-        this.renderHud();
+        this.openPauseModal();
         break;
       }
       case 'resume-game': {
+        this.activeModalKind = 'none';
         this.modalHtml = '';
         this.engine.setPaused(false);
         this.renderHud();
@@ -1022,21 +1103,22 @@ export class GameUI {
       case 'quit-to-lobby': {
         this.engine.stopRun();
         this.inGame = false;
+        this.activeModalKind = 'none';
         this.modalHtml = '';
         this.renderLobby();
         break;
       }
       case 'pick-upgrade': {
         const idx = Number(target.dataset.idx);
-        const choice = this.pendingChoices[idx];
-        if (!choice) return;
-        this.modalHtml = '';
-        this.engine.applyUpgrade(choice);
+        this.pickUpgradeByIndex(idx);
         break;
       }
       case 'reroll-ad': {
+        this.activeModalKind = 'ad';
         this.runRewardedAd('Free Skill Reroll', () => {
           this.pendingChoices = this.engine.generateUpgradeChoices();
+          this.selectedChoiceIdx = 0;
+          this.activeModalKind = 'levelup';
           this.modalHtml = this.buildLevelUpModal(this.pendingChoices);
           this.renderHud();
         });
@@ -1050,18 +1132,23 @@ export class GameUI {
         this.save.state.gems -= 20;
         this.save.save();
         this.pendingChoices = this.engine.generateUpgradeChoices();
+        this.selectedChoiceIdx = 0;
+        this.activeModalKind = 'levelup';
         this.modalHtml = this.buildLevelUpModal(this.pendingChoices);
         this.renderHud();
         break;
       }
       case 'close-chest': {
+        this.activeModalKind = 'none';
         this.modalHtml = '';
         this.engine.setPaused(false);
         this.renderHud();
         break;
       }
       case 'revive-ad': {
+        this.activeModalKind = 'ad';
         this.runRewardedAd('Second Wind Revive', () => {
+          this.activeModalKind = 'none';
           this.modalHtml = '';
           this.engine.revivePlayer();
         });
@@ -1074,20 +1161,24 @@ export class GameUI {
         }
         this.save.state.gems -= 30;
         this.save.save();
+        this.activeModalKind = 'none';
         this.modalHtml = '';
         this.engine.revivePlayer();
         break;
       }
       case 'forfeit-run': {
+        this.activeModalKind = 'none';
         this.modalHtml = '';
         this.engine.forfeitAfterDeath();
         break;
       }
       case 'double-rewards': {
         if (!this.pendingSummary || this.pendingSummary.doubled) return;
+        this.activeModalKind = 'ad';
         this.runRewardedAd('2x Run Rewards', () => {
           if (this.pendingSummary) {
             this.save.doubleRunRewards(this.pendingSummary);
+            this.activeModalKind = 'summary';
             this.modalHtml = this.buildSummaryModal(this.pendingSummary);
             this.renderHud();
             sfx.chestOpen();
@@ -1097,6 +1188,7 @@ export class GameUI {
       }
       case 'return-lobby': {
         this.inGame = false;
+        this.activeModalKind = 'none';
         this.modalHtml = '';
         this.pendingSummary = null;
         this.renderLobby();
