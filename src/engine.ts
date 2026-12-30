@@ -153,7 +153,7 @@ export class GameEngine {
   private invulnTimer = 0;
   private regenAccum = 0;
   private xp = 0;
-  private xpToNext = 34;
+  private xpToNext = 110;
   private level = 1;
   private levelUpCooldown = 0;
   private kills = 0;
@@ -336,7 +336,7 @@ export class GameEngine {
     this.invulnTimer = 0.5;
     this.regenAccum = 0;
     this.xp = 0;
-    this.xpToNext = 34;
+    this.xpToNext = 110;
     this.level = 1;
     this.levelUpCooldown = 0;
     this.kills = 0;
@@ -1574,8 +1574,8 @@ export class GameEngine {
   private triggerLevelUp() {
     this.xp -= this.xpToNext;
     this.level += 1;
-    this.xpToNext = Math.round(34 + this.level * 22 + Math.pow(this.level, 1.55) * 6);
-    this.levelUpCooldown = 2.2;
+    this.xpToNext = Math.round(110 + this.level * 65 + Math.pow(this.level, 1.7) * 14);
+    this.levelUpCooldown = 4.5;
     this.paused = true;
     platformSDK.gameplayStop();
     sfx.levelUp();
