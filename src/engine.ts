@@ -221,7 +221,7 @@ export class GameEngine {
 
   constructor(canvas: HTMLCanvasElement, callbacks: EngineCallbacks) {
     this.canvas = canvas;
-    const ctx = canvas.getContext('2d');
+    const ctx = canvas.getContext('2d', { alpha: false, desynchronized: true });
     if (!ctx) throw new Error('Canvas 2D not supported');
     this.ctx = ctx;
     this.callbacks = callbacks;
@@ -1787,19 +1787,20 @@ export class GameEngine {
     }
     ctx.stroke();
 
-    // Parallax ambient stars
+    // Parallax ambient stars (fast fillRect batch instead of 110 arcs/frame)
     ctx.fillStyle = '#94a3b8';
     for (const s of this.bgStars) {
       const sx = (((s.x - camX * 0.25) % w) + w) % w;
       const sy = (((s.y - camY * 0.25) % h) + h) % h;
       ctx.globalAlpha = s.a;
-      ctx.beginPath();
-      ctx.arc(sx, sy, s.r, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.fillRect(sx, sy, s.r * 1.6, s.r * 1.6);
     }
     ctx.globalAlpha = 1;
 
     if (!this.running) return;
+
+    const viewHalfW = w * 0.5 + 90;
+    const viewHalfH = h * 0.5 + 90;
 
     ctx.save();
     ctx.translate(w / 2 - camX + shakeX, h / 2 - camY + shakeY);
@@ -1808,44 +1809,39 @@ export class GameEngine {
     const frost = this.weapons.get('frost');
     if (frost) {
       const r = frost.evolved ? 210 : 105 + frost.level * 18;
-      const grad = ctx.createRadialGradient(this.px, this.py, 10, this.px, this.py, r);
-      grad.addColorStop(0, 'rgba(45, 212, 191, 0.04)');
-      grad.addColorStop(0.85, 'rgba(45, 212, 191, 0.14)');
-      grad.addColorStop(1, 'rgba(45, 212, 191, 0.35)');
-      ctx.fillStyle = grad;
+      ctx.fillStyle = 'rgba(45, 212, 191, 0.11)';
+      ctx.strokeStyle = 'rgba(45, 212, 191, 0.38)';
+      ctx.lineWidth = 2;
       ctx.beginPath();
       ctx.arc(this.px, this.py, r, 0, Math.PI * 2);
       ctx.fill();
+      ctx.stroke();
     }
 
     // Hero motion trails
     for (const tr of this.trails) {
-      ctx.save();
       ctx.globalAlpha = Math.max(0, tr.life * 2.2);
       ctx.fillStyle = tr.color;
-      ctx.beginPath();
-      ctx.arc(tr.x, tr.y, 8 * (tr.life / 0.25), 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
+      const sz = 14 * (tr.life / 0.25);
+      ctx.fillRect(tr.x - sz * 0.5, tr.y - sz * 0.5, sz, sz);
     }
+    ctx.globalAlpha = 1;
 
-    // Pickups
+    // Pickups (pre-baked sprites + viewport culling — zero shadowBlur/path churn!)
+    const xpSSprite = sprites.get('xp_s');
+    const xpMSprite = sprites.get('xp_m');
+    const coinSprite = sprites.get('gold_coin');
+    const chestSprite = sprites.get('chest');
+
     for (const p of this.pickups) {
-      const bob = Math.sin(p.bobPhase) * 2.5;
-      if (p.kind === 'xp_s' || p.kind === 'xp_m' || p.kind === 'xp_l') {
-        ctx.fillStyle = p.kind === 'xp_m' ? '#38bdf8' : '#4ade80';
-        ctx.beginPath();
-        ctx.moveTo(p.x, p.y - 6.5 + bob);
-        ctx.lineTo(p.x + 5, p.y + bob);
-        ctx.lineTo(p.x, p.y + 6.5 + bob);
-        ctx.lineTo(p.x - 5, p.y + bob);
-        ctx.closePath();
-        ctx.fill();
+      if (Math.abs(p.x - camX) > viewHalfW || Math.abs(p.y - camY) > viewHalfH) continue;
+      const bob = Math.sin(p.bobPhase) * 2.2;
+      if (p.kind === 'xp_s') {
+        ctx.drawImage(xpSSprite, p.x - 8, p.y - 8 + bob, 16, 16);
+      } else if (p.kind === 'xp_m' || p.kind === 'xp_l') {
+        ctx.drawImage(xpMSprite, p.x - 10, p.y - 10 + bob, 20, 20);
       } else if (p.kind === 'gold') {
-        ctx.fillStyle = '#fbbf24';
-        ctx.beginPath();
-        ctx.arc(p.x, p.y + bob, 5.5, 0, Math.PI * 2);
-        ctx.fill();
+        ctx.drawImage(coinSprite, p.x - 8, p.y - 8 + bob, 16, 16);
       } else if (p.kind === 'heal') {
         ctx.fillStyle = '#22c55e';
         ctx.fillRect(p.x - 7, p.y - 7 + bob, 14, 14);
@@ -1863,20 +1859,13 @@ export class GameEngine {
         ctx.textBaseline = 'middle';
         ctx.fillText('M', p.x, p.y + bob);
       } else if (p.kind === 'chest') {
-        ctx.save();
-        ctx.shadowColor = '#fbbf24';
-        ctx.shadowBlur = 16;
-        ctx.fillStyle = '#f59e0b';
-        ctx.fillRect(p.x - 13, p.y - 10 + bob, 26, 20);
-        ctx.strokeStyle = '#fef08a';
-        ctx.lineWidth = 2.5;
-        ctx.strokeRect(p.x - 13, p.y - 10 + bob, 26, 20);
-        ctx.restore();
+        ctx.drawImage(chestSprite, p.x - 22, p.y - 22 + bob, 44, 44);
       }
     }
 
-    // Enemies using custom pre-rendered sci-fi sprites!
+    // Enemies using pre-baked normal / flash / slow sprites + viewport culling (ZERO ctx.filter GPU stalls!)
     for (const e of this.enemies) {
+      if (Math.abs(e.x - camX) > viewHalfW + e.radius || Math.abs(e.y - camY) > viewHalfH + e.radius) continue;
       if (e.chargeState === 'telegraph') {
         ctx.save();
         ctx.strokeStyle = 'rgba(239, 68, 68, 0.78)';
@@ -1889,17 +1878,14 @@ export class GameEngine {
         ctx.restore();
       }
 
-      const sprite = sprites.get(`enemy_${e.kind}`);
+      const variant = e.hitFlash > 0 ? 'flash' : e.slowTimer > 0 ? 'slow' : 'normal';
+      const sprite = sprites.get(`enemy_${e.kind}`, variant);
       const drawSize = e.radius * 2.5;
+      const half = drawSize * 0.5;
       ctx.save();
       ctx.translate(e.x, e.y);
       ctx.rotate(e.kind === 'boss' ? tSec * 0.7 : e.angle);
-      if (e.hitFlash > 0) {
-        ctx.filter = 'brightness(2.6)';
-      } else if (e.slowTimer > 0) {
-        ctx.filter = 'hue-rotate(150deg) brightness(1.3)';
-      }
-      ctx.drawImage(sprite, -drawSize / 2, -drawSize / 2, drawSize, drawSize);
+      ctx.drawImage(sprite, -half, -half, drawSize, drawSize);
       ctx.restore();
 
       if (e.kind === 'elite' || (e.kind !== 'boss' && e.hp < e.maxHp && e.maxHp > 50)) {
@@ -1911,30 +1897,24 @@ export class GameEngine {
       }
     }
 
-    // Orbital blades
+    // Orbital blades (pre-baked glowing sprites — ZERO shadowBlur!)
     const blades = this.weapons.get('blades');
     if (blades) {
       const evo = blades.evolved;
       const count = evo ? 8 : Math.min(6, 1 + blades.level);
-      const orbitR = evo ? 112 : 76 + blades.level * 6;
-      const bladeR = evo ? 16 : 12;
+      const orbitR = evo ? 116 : 80 + blades.level * 6;
+      const bladeSprite = sprites.get(evo ? 'blade_evo' : 'blade_normal');
+      const bSize = evo ? 42 : 32;
+      const bHalf = bSize * 0.5;
+      const spin = tSec * 14;
       for (let i = 0; i < count; i++) {
         const a = this.bladeAngle + (i * Math.PI * 2) / count;
         const bx = this.px + Math.cos(a) * orbitR;
         const by = this.py + Math.sin(a) * orbitR;
         ctx.save();
         ctx.translate(bx, by);
-        ctx.rotate(tSec * 14);
-        ctx.shadowColor = evo ? '#fbbf24' : '#a855f7';
-        ctx.shadowBlur = 14;
-        ctx.fillStyle = evo ? '#fbbf24' : '#c084fc';
-        ctx.beginPath();
-        ctx.moveTo(0, -bladeR);
-        ctx.lineTo(bladeR * 0.65, 0);
-        ctx.lineTo(0, bladeR);
-        ctx.lineTo(-bladeR * 0.65, 0);
-        ctx.closePath();
-        ctx.fill();
+        ctx.rotate(spin);
+        ctx.drawImage(bladeSprite, -bHalf, -bHalf, bSize, bSize);
         ctx.restore();
       }
     }
@@ -2002,16 +1982,23 @@ export class GameEngine {
       ctx.stroke();
     }
 
+    const glowCyan = sprites.get('glow_cyan');
+    const glowGold = sprites.get('glow_gold');
+    const glowPink = sprites.get('glow_pink');
+    const glowRed = sprites.get('glow_red');
     for (const p of this.projectiles) {
+      if (Math.abs(p.x - camX) > viewHalfW || Math.abs(p.y - camY) > viewHalfH) continue;
+      const orb =
+        p.color === '#fbbf24'
+          ? glowGold
+          : p.color === '#fb7185'
+            ? glowPink
+            : p.color === '#f43f5e'
+              ? glowRed
+              : glowCyan;
+      const sz = p.radius * 4.2;
       ctx.globalAlpha = 1;
-      ctx.fillStyle = p.color;
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.globalAlpha = 0.35;
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, p.radius * 1.9, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.drawImage(orb, p.x - sz * 0.5, p.y - sz * 0.5, sz, sz);
     }
 
     for (const arc of this.arcs) {

@@ -411,6 +411,33 @@ export class GameUI {
     this.renderLobby();
   }
 
+  private hudMounted = false;
+  private lastLoadoutKey = '';
+  private lastModalHtml = '';
+  private hudRefs: {
+    xpFill?: HTMLElement;
+    xpLabel?: HTMLElement;
+    kills?: HTMLElement;
+    gold?: HTMLElement;
+    timer?: HTMLElement;
+    wave?: HTMLElement;
+    speedBtn?: HTMLElement;
+    soundBtn?: HTMLElement;
+    bossWrap?: HTMLElement;
+    bossTitle?: HTMLElement;
+    bossFill?: HTMLElement;
+    bossWarn?: HTMLElement;
+    loadout?: HTMLElement;
+    ultBtn?: HTMLElement;
+    ultFill?: HTMLElement;
+    ultIcon?: HTMLElement;
+    ultPct?: HTMLElement;
+    hpFill?: HTMLElement;
+    hpText?: HTMLElement;
+    hint?: HTMLElement;
+    modalSlot?: HTMLElement;
+  } = {};
+
   private renderHud() {
     const h = this.hud;
     if (!h) return;
@@ -419,84 +446,168 @@ export class GameUI {
     const hpPct = Math.min(100, (h.hp / Math.max(1, h.maxHp)) * 100);
     const ultReady = h.ultCharge >= 100;
 
-    this.root.innerHTML = `
-      <div class="hud-layer">
-        <div class="xp-bar-top">
-          <div class="xp-fill" style="width:${xpPct}%"></div>
-          <span class="xp-label">LV.${h.level}</span>
-        </div>
+    // Mount HUD DOM ONCE per run — zero innerHTML thrashing at 60-120fps!
+    if (!this.hudMounted) {
+      this.hudMounted = true;
+      this.lastLoadoutKey = '';
+      this.lastModalHtml = '';
+      this.root.innerHTML = `
+        <div class="hud-layer">
+          <div class="xp-bar-top">
+            <div class="xp-fill" id="h-xp-fill"></div>
+            <span class="xp-label" id="h-xp-label"></span>
+          </div>
 
-        <div class="hud-top-row">
-          <div class="hud-left">
-            <div class="hud-chip">💀 ${fmtNum(h.kills)}</div>
-            <div class="hud-chip gold">🪙 ${fmtNum(h.gold)}</div>
-          </div>
-          <div class="hud-center">
-            <div class="hud-timer">${fmtTime(h.timeSec)}</div>
-            <div class="hud-wave">${h.waveLabel} · GOAL ${fmtTime(h.durationSec)}</div>
-          </div>
-          <div class="hud-right">
-            <button class="hud-speed-btn ${h.gameSpeed > 1 ? 'turbo' : ''}" data-action="cycle-speed" title="Toggle Game Speed [F]">⚡ ${h.gameSpeed}x</button>
-            <button class="hud-icon-btn" data-action="toggle-sound" title="Toggle Sound">${sfx.isEnabled() ? '🔊' : '🔇'}</button>
-            <button class="hud-icon-btn" data-action="pause-game" title="Pause">⏸️</button>
-          </div>
-        </div>
-
-        ${
-          h.boss
-            ? `
-          <div class="boss-bar-wrap">
-            <div class="boss-bar-title">☠️ ${h.boss.name}</div>
-            <div class="boss-bar-track">
-              <div class="boss-bar-fill" style="width:${(h.boss.hp / Math.max(1, h.boss.maxHp)) * 100}%"></div>
+          <div class="hud-top-row">
+            <div class="hud-left">
+              <div class="hud-chip" id="h-kills"></div>
+              <div class="hud-chip gold" id="h-gold"></div>
+            </div>
+            <div class="hud-center">
+              <div class="hud-timer" id="h-timer"></div>
+              <div class="hud-wave" id="h-wave"></div>
+            </div>
+            <div class="hud-right">
+              <button class="hud-speed-btn" id="h-speed" data-action="cycle-speed" title="Toggle Game Speed [F]"></button>
+              <button class="hud-icon-btn" id="h-sound" data-action="toggle-sound" title="Toggle Sound"></button>
+              <button class="hud-icon-btn" data-action="pause-game" title="Pause">⏸️</button>
             </div>
           </div>
-        `
-            : ''
-        }
 
-        ${h.bossWarning ? `<div class="boss-warning-banner">${h.bossWarning}</div>` : ''}
-
-        <div class="hud-loadout">
-          <div class="loadout-row">
-            ${h.weapons
-              .map((w) => {
-                const def = WEAPONS[w.id];
-                return `<div class="slot-chip ${w.evolved ? 'evo' : ''}" title="${w.evolved ? def.evoName : def.name}">${def.icon}<span>${w.evolved ? '★' : w.level}</span></div>`;
-              })
-              .join('')}
+          <div class="boss-bar-wrap" id="h-boss-wrap" style="display:none">
+            <div class="boss-bar-title" id="h-boss-title"></div>
+            <div class="boss-bar-track">
+              <div class="boss-bar-fill" id="h-boss-fill"></div>
+            </div>
           </div>
-          <div class="loadout-row">
-            ${h.passives
-              .map((p) => {
-                const def = PASSIVES[p.id];
-                return `<div class="slot-chip passive" title="${def.name}">${def.icon}<span>${p.level}</span></div>`;
-              })
-              .join('')}
+
+          <div class="boss-warning-banner" id="h-boss-warn" style="display:none"></div>
+          <div class="hud-loadout" id="h-loadout"></div>
+
+          <button class="ult-btn" id="h-ult-btn" data-action="trigger-ult">
+            <div class="ult-fill" id="h-ult-fill"></div>
+            <div class="ult-inner">
+              <span class="ult-icon" id="h-ult-icon"></span>
+              <span class="ult-pct" id="h-ult-pct"></span>
+            </div>
+          </button>
+
+          <div class="hud-bottom-hp">
+            <div class="hp-pill">
+              <div class="hp-fill" id="h-hp-fill"></div>
+              <span id="h-hp-text"></span>
+            </div>
+            <div class="controls-hint" id="h-hint"></div>
           </div>
         </div>
+        <div id="h-modal-slot"></div>
+      `;
 
-        <button class="ult-btn ${ultReady ? 'ready' : ''} ${h.ultActiveSec > 0 ? 'active' : ''}" data-action="trigger-ult" style="--ult-accent:${hero.accentColor}">
-          <div class="ult-fill" style="height:${h.ultActiveSec > 0 ? 100 : h.ultCharge}%"></div>
-          <div class="ult-inner">
-            <span class="ult-icon">${hero.ultimateIcon}</span>
-            <span class="ult-pct">${h.ultActiveSec > 0 ? 'ACTIVE' : ultReady ? 'SPACE' : `${h.ultCharge}%`}</span>
-          </div>
-        </button>
+      const q = (id: string) => document.getElementById(id) || undefined;
+      this.hudRefs = {
+        xpFill: q('h-xp-fill'),
+        xpLabel: q('h-xp-label'),
+        kills: q('h-kills'),
+        gold: q('h-gold'),
+        timer: q('h-timer'),
+        wave: q('h-wave'),
+        speedBtn: q('h-speed'),
+        soundBtn: q('h-sound'),
+        bossWrap: q('h-boss-wrap'),
+        bossTitle: q('h-boss-title'),
+        bossFill: q('h-boss-fill'),
+        bossWarn: q('h-boss-warn'),
+        loadout: q('h-loadout'),
+        ultBtn: q('h-ult-btn'),
+        ultFill: q('h-ult-fill'),
+        ultIcon: q('h-ult-icon'),
+        ultPct: q('h-ult-pct'),
+        hpFill: q('h-hp-fill'),
+        hpText: q('h-hp-text'),
+        hint: q('h-hint'),
+        modalSlot: q('h-modal-slot'),
+      };
+    }
 
-        <div class="hud-bottom-hp">
-          <div class="hp-pill">
-            <div class="hp-fill" style="width:${hpPct}%"></div>
-            <span>❤️ ${h.hp} / ${h.maxHp}</span>
-          </div>
-          <div class="controls-hint">WASD / Drag · [SPACE] Ultimate · [F] Speed (${h.gameSpeed}x)</div>
+    const r = this.hudRefs;
+    if (r.xpFill) r.xpFill.style.width = `${xpPct}%`;
+    if (r.xpLabel) r.xpLabel.textContent = `LV.${h.level}`;
+    if (r.kills) r.kills.textContent = `💀 ${fmtNum(h.kills)}`;
+    if (r.gold) r.gold.textContent = `🪙 ${fmtNum(h.gold)}`;
+    if (r.timer) r.timer.textContent = fmtTime(h.timeSec);
+    if (r.wave) r.wave.textContent = `${h.waveLabel} · GOAL ${fmtTime(h.durationSec)}`;
+    if (r.speedBtn) {
+      r.speedBtn.textContent = `⚡ ${h.gameSpeed}x`;
+      r.speedBtn.classList.toggle('turbo', h.gameSpeed > 1);
+    }
+    if (r.soundBtn) r.soundBtn.textContent = sfx.isEnabled() ? '🔊' : '🔇';
+
+    if (r.bossWrap && r.bossTitle && r.bossFill) {
+      if (h.boss) {
+        r.bossWrap.style.display = 'block';
+        r.bossTitle.textContent = `☠️ ${h.boss.name}`;
+        r.bossFill.style.width = `${(h.boss.hp / Math.max(1, h.boss.maxHp)) * 100}%`;
+      } else {
+        r.bossWrap.style.display = 'none';
+      }
+    }
+
+    if (r.bossWarn) {
+      if (h.bossWarning) {
+        r.bossWarn.style.display = 'block';
+        r.bossWarn.textContent = h.bossWarning;
+      } else {
+        r.bossWarn.style.display = 'none';
+      }
+    }
+
+    const loadoutKey =
+      h.weapons.map((w) => `${w.id}${w.level}${w.evolved ? 1 : 0}`).join(',') +
+      '|' +
+      h.passives.map((p) => `${p.id}${p.level}`).join(',');
+    if (r.loadout && loadoutKey !== this.lastLoadoutKey) {
+      this.lastLoadoutKey = loadoutKey;
+      r.loadout.innerHTML = `
+        <div class="loadout-row">
+          ${h.weapons
+            .map((w) => {
+              const def = WEAPONS[w.id];
+              return `<div class="slot-chip ${w.evolved ? 'evo' : ''}" title="${w.evolved ? def.evoName : def.name}">${def.icon}<span>${w.evolved ? '★' : w.level}</span></div>`;
+            })
+            .join('')}
         </div>
-      </div>
-      ${this.modalHtml}
-    `;
+        <div class="loadout-row">
+          ${h.passives
+            .map((p) => {
+              const def = PASSIVES[p.id];
+              return `<div class="slot-chip passive" title="${def.name}">${def.icon}<span>${p.level}</span></div>`;
+            })
+            .join('')}
+        </div>
+      `;
+    }
+
+    if (r.ultBtn && r.ultFill && r.ultIcon && r.ultPct) {
+      r.ultBtn.style.setProperty('--ult-accent', hero.accentColor);
+      r.ultBtn.classList.toggle('ready', ultReady);
+      r.ultBtn.classList.toggle('active', h.ultActiveSec > 0);
+      r.ultFill.style.height = `${h.ultActiveSec > 0 ? 100 : h.ultCharge}%`;
+      r.ultIcon.textContent = hero.ultimateIcon;
+      r.ultPct.textContent = h.ultActiveSec > 0 ? 'ACTIVE' : ultReady ? 'SPACE' : `${h.ultCharge}%`;
+    }
+
+    if (r.hpFill) r.hpFill.style.width = `${hpPct}%`;
+    if (r.hpText) r.hpText.textContent = `❤️ ${h.hp} / ${h.maxHp}`;
+    if (r.hint) r.hint.textContent = `WASD / Drag · [SPACE] Ultimate · [F] Speed (${h.gameSpeed}x)`;
+
+    if (r.modalSlot && this.modalHtml !== this.lastModalHtml) {
+      this.lastModalHtml = this.modalHtml;
+      r.modalSlot.innerHTML = this.modalHtml;
+    }
   }
 
   private renderLobby() {
+    this.hudMounted = false;
     this.save.refreshEnergy();
     const st = this.save.state;
     const stats = this.save.getHeroStats();
