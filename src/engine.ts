@@ -153,8 +153,9 @@ export class GameEngine {
   private invulnTimer = 0;
   private regenAccum = 0;
   private xp = 0;
-  private xpToNext = 24;
+  private xpToNext = 34;
   private level = 1;
+  private levelUpCooldown = 0;
   private kills = 0;
   private bossesKilled = 0;
   private runGold = 0;
@@ -335,8 +336,9 @@ export class GameEngine {
     this.invulnTimer = 0.5;
     this.regenAccum = 0;
     this.xp = 0;
-    this.xpToNext = 16;
+    this.xpToNext = 34;
     this.level = 1;
+    this.levelUpCooldown = 0;
     this.kills = 0;
     this.bossesKilled = 0;
     this.runGold = 0;
@@ -693,6 +695,7 @@ export class GameEngine {
   private update(dt: number) {
     this.timeSec += dt;
     if (this.invulnTimer > 0) this.invulnTimer -= dt;
+    if (this.levelUpCooldown > 0) this.levelUpCooldown -= dt;
     if (this.shakeMag > 0) this.shakeMag = Math.max(0, this.shakeMag - dt * 28);
     if (this.hurtFlashAlpha > 0) this.hurtFlashAlpha = Math.max(0, this.hurtFlashAlpha - dt * 1.9);
     if (this.ultFlashAlpha > 0) this.ultFlashAlpha = Math.max(0, this.ultFlashAlpha - dt * 1.2);
@@ -822,8 +825,12 @@ export class GameEngine {
     // 5. Enemies (respecting Valkyrie time slow)
     this.updateEnemies(dt * this.timeSlowFactor);
 
-    // 6. Pickups
+    // 6. Pickups & buffered level-ups (prevents back-to-back popup spam)
     this.updatePickups(dt);
+    if (this.xp >= this.xpToNext && this.levelUpCooldown <= 0 && !this.paused) {
+      this.triggerLevelUp();
+      return;
+    }
 
     // 7. FX
     this.updateFx(dt);
@@ -893,7 +900,7 @@ export class GameEngine {
     let speed = 112;
     let damage = 10 * dmgMult;
     let color = '#f43f5e';
-    let xpValue = 7;
+    let xpValue = 5;
 
     if (kind === 'sprinter') {
       radius = 12;
@@ -901,35 +908,35 @@ export class GameEngine {
       speed = 175;
       damage = 9 * dmgMult;
       color = '#fb923c';
-      xpValue = 8;
+      xpValue = 6;
     } else if (kind === 'charger') {
       radius = 18;
       hp = 48 * hpMult;
       speed = 104;
       damage = 16 * dmgMult;
       color = '#e879f9';
-      xpValue = 13;
+      xpValue = 10;
     } else if (kind === 'splitter') {
       radius = 18;
       hp = 40 * hpMult;
       speed = 94;
       damage = 12 * dmgMult;
       color = '#4ade80';
-      xpValue = 11;
+      xpValue = 8;
     } else if (kind === 'shooter') {
       radius = 16;
       hp = 35 * hpMult;
       speed = 88;
       damage = 12 * dmgMult;
       color = '#38bdf8';
-      xpValue = 14;
+      xpValue = 10;
     } else if (kind === 'elite') {
       radius = 26;
       hp = 240 * hpMult;
       speed = 116;
       damage = 20 * dmgMult;
       color = '#facc15';
-      xpValue = 45;
+      xpValue = 30;
     }
 
     this.enemies.push({
@@ -1564,19 +1571,24 @@ export class GameEngine {
     }
   }
 
+  private triggerLevelUp() {
+    this.xp -= this.xpToNext;
+    this.level += 1;
+    this.xpToNext = Math.round(34 + this.level * 22 + Math.pow(this.level, 1.55) * 6);
+    this.levelUpCooldown = 2.2;
+    this.paused = true;
+    platformSDK.gameplayStop();
+    sfx.levelUp();
+    this.emitHud();
+    this.callbacks.onLevelUp(this.generateUpgradeChoices());
+  }
+
   private collectPickup(p: Pickup) {
     if (p.kind === 'xp_s' || p.kind === 'xp_m' || p.kind === 'xp_l') {
       sfx.gem();
       this.xp += p.value;
-      if (this.xp >= this.xpToNext) {
-        this.xp -= this.xpToNext;
-        this.level += 1;
-        this.xpToNext = Math.round(16 + this.level * 11 + Math.pow(this.level, 1.38) * 3);
-        this.paused = true;
-        platformSDK.gameplayStop();
-        sfx.levelUp();
-        this.emitHud();
-        this.callbacks.onLevelUp(this.generateUpgradeChoices());
+      if (this.xp >= this.xpToNext && this.levelUpCooldown <= 0 && !this.paused) {
+        this.triggerLevelUp();
       }
     } else if (p.kind === 'gold') {
       const amt = Math.round(p.value * this.getEffectiveGoldMult());
