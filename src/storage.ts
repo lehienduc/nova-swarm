@@ -203,7 +203,7 @@ export class SaveManager {
     let speedPct = (t['speed'] || 0) * 4 + hero.bonusSpeedPct;
     let critChance = 0.08 + (t['crit'] || 0) * 0.03 + hero.bonusCritPct / 100;
     const goldMult = 1 + (t['greed'] || 0) * 0.1;
-    const magnetRadius = 92 + (t['magnet'] || 0) * 12;
+    const magnetRadius = 130 + (t['magnet'] || 0) * 14;
 
     for (const slot of ['weapon', 'armor', 'core', 'boots'] as GearSlot[]) {
       const uid = this.state.equipped[slot];
@@ -218,7 +218,7 @@ export class SaveManager {
 
     const maxHp = Math.round((120 + bonusHp) * (1 + hero.bonusHpPct / 100));
     const atkMult = 1 + atkPct / 100;
-    const moveSpeed = 205 * (1 + speedPct / 100);
+    const moveSpeed = 275 * (1 + speedPct / 100);
     const powerScore = Math.round(
       maxHp * 1.1 + atkMult * 180 + armor * 18 + critChance * 400 + speedPct * 3 + hero.bonusHastePct * 5
     );

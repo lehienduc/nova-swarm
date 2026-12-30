@@ -240,6 +240,7 @@ export interface HudSnapshot {
   waveLabel: string;
   ultCharge: number; // 0 to 100
   ultActiveSec: number;
+  gameSpeed: number;
   weapons: Array<{ id: WeaponId; level: number; evolved: boolean }>;
   passives: Array<{ id: PassiveId; level: number }>;
   boss: { name: string; hp: number; maxHp: number } | null;

@@ -163,11 +163,12 @@ export class GameEngine {
   private revivesLeft = 1;
 
   // Active Ultimate state
-  private ultCharge = 45; // Start partially charged so players can trigger early!
+  private ultCharge = 55;
   private ultActiveSec = 0;
   private ultPulseTimer = 0;
   private ultPulsesRemaining = 0;
   private timeSlowFactor = 1;
+  private gameSpeed = 1;
 
   // Weapons & passives
   private weapons: Map<WeaponId, { level: number; evolved: boolean; cd: number; damage: number }> = new Map();
@@ -260,8 +261,17 @@ export class GameEngine {
     if ((key === ' ' || key === 'e') && this.running && !this.paused) {
       e.preventDefault();
       this.triggerUltimate();
+    } else if (key === 'f' && this.running && !this.paused) {
+      e.preventDefault();
+      this.cycleGameSpeed();
     }
   };
+
+  cycleGameSpeed(): number {
+    this.gameSpeed = this.gameSpeed === 1 ? 1.5 : this.gameSpeed === 1.5 ? 2 : 1;
+    this.emitHud();
+    return this.gameSpeed;
+  }
 
   private handleKeyUp = (e: KeyboardEvent) => {
     this.keys.delete(e.key.toLowerCase());
@@ -325,7 +335,7 @@ export class GameEngine {
     this.invulnTimer = 0.5;
     this.regenAccum = 0;
     this.xp = 0;
-    this.xpToNext = 22;
+    this.xpToNext = 16;
     this.level = 1;
     this.kills = 0;
     this.bossesKilled = 0;
@@ -356,8 +366,8 @@ export class GameEngine {
     this.beams = [];
     this.trails = [];
 
-    this.spawnTimer = 0.4;
-    this.eliteTimer = 28;
+    this.spawnTimer = 0.2;
+    this.eliteTimer = 20;
     this.nextBossIndex = 0;
     this.bossSpawnTimes = [Math.floor(stage.durationSec * 0.5), stage.durationSec - 1];
     this.bossWarningText = null;
@@ -370,7 +380,7 @@ export class GameEngine {
     this.joyDx = 0;
     this.joyDy = 0;
 
-    for (let i = 0; i < 8; i++) {
+    for (let i = 0; i < 14; i++) {
       this.spawnEnemy('swarmer');
     }
     platformSDK.gameplayStart();
@@ -671,7 +681,7 @@ export class GameEngine {
         if (this.hitStopTimer > 0) {
           this.hitStopTimer -= dt;
         } else {
-          this.update(dt);
+          this.update(dt * this.gameSpeed);
         }
       }
       this.render(ts / 1000);
@@ -691,9 +701,9 @@ export class GameEngine {
       if (this.bossWarningTimer <= 0) this.bossWarningText = null;
     }
 
-    // Passive Ultimate recharge (+2.2% per sec)
+    // Passive Ultimate recharge (+3.8% per sec)
     if (this.ultActiveSec <= 0 && this.ultCharge < 100) {
-      this.ultCharge = Math.min(100, this.ultCharge + dt * 2.2);
+      this.ultCharge = Math.min(100, this.ultCharge + dt * 3.8);
     }
 
     // Active Ultimate updates
@@ -849,13 +859,13 @@ export class GameEngine {
     }
 
     const progress = Math.min(1, this.timeSec / this.stage.durationSec);
-    const maxEnemies = Math.floor(38 + progress * 75);
-    const spawnInterval = Math.max(0.18, 0.72 - progress * 0.5);
+    const maxEnemies = Math.floor(48 + progress * 85);
+    const spawnInterval = Math.max(0.13, 0.46 - progress * 0.33);
 
     this.spawnTimer -= dt;
     if (this.spawnTimer <= 0 && this.enemies.length < maxEnemies) {
       this.spawnTimer = spawnInterval;
-      const burst = progress > 0.55 ? 3 : progress > 0.25 ? 2 : 1;
+      const burst = progress > 0.5 ? 4 : progress > 0.2 ? 3 : 2;
       for (let i = 0; i < burst; i++) {
         const r = Math.random();
         let kind: EnemyKind = 'swarmer';
@@ -879,47 +889,47 @@ export class GameEngine {
     const dmgMult = this.stage.dmgMult * (1 + (this.timeSec / 120) * 0.35);
 
     let radius = 14;
-    let hp = 26 * hpMult;
-    let speed = 82;
+    let hp = 24 * hpMult;
+    let speed = 112;
     let damage = 10 * dmgMult;
     let color = '#f43f5e';
-    let xpValue = 6;
+    let xpValue = 7;
 
     if (kind === 'sprinter') {
       radius = 12;
-      hp = 18 * hpMult;
-      speed = 132;
+      hp = 16 * hpMult;
+      speed = 175;
       damage = 9 * dmgMult;
       color = '#fb923c';
-      xpValue = 7;
+      xpValue = 8;
     } else if (kind === 'charger') {
       radius = 18;
-      hp = 52 * hpMult;
-      speed = 76;
+      hp = 48 * hpMult;
+      speed = 104;
       damage = 16 * dmgMult;
       color = '#e879f9';
-      xpValue = 12;
+      xpValue = 13;
     } else if (kind === 'splitter') {
       radius = 18;
-      hp = 44 * hpMult;
-      speed = 68;
+      hp = 40 * hpMult;
+      speed = 94;
       damage = 12 * dmgMult;
       color = '#4ade80';
-      xpValue = 10;
+      xpValue = 11;
     } else if (kind === 'shooter') {
       radius = 16;
-      hp = 38 * hpMult;
-      speed = 64;
+      hp = 35 * hpMult;
+      speed = 88;
       damage = 12 * dmgMult;
       color = '#38bdf8';
-      xpValue = 13;
+      xpValue = 14;
     } else if (kind === 'elite') {
       radius = 26;
-      hp = 260 * hpMult;
-      speed = 86;
+      hp = 240 * hpMult;
+      speed = 116;
       damage = 20 * dmgMult;
       color = '#facc15';
-      xpValue = 40;
+      xpValue = 45;
     }
 
     this.enemies.push({
@@ -1008,11 +1018,11 @@ export class GameEngine {
     if (plasma) {
       plasma.cd -= dt;
       if (plasma.cd <= 0) {
-        const target = this.findNearestEnemy(650);
+        const target = this.findNearestEnemy(680);
         if (target) {
           const evo = plasma.evolved;
           const lvl = plasma.level;
-          plasma.cd = (evo ? 0.24 : Math.max(0.32, 0.72 - lvl * 0.08)) * cdMult;
+          plasma.cd = (evo ? 0.17 : Math.max(0.22, 0.52 - lvl * 0.06)) * cdMult;
           const count = evo ? 5 : lvl >= 5 ? 4 : lvl >= 4 ? 3 : lvl >= 2 ? 2 : 1;
           const pierce = evo ? 6 : lvl >= 5 ? 3 : lvl >= 3 ? 2 : 1;
           const dmg = (evo ? 48 : 20 + lvl * 7) * atkMult;
@@ -1021,7 +1031,7 @@ export class GameEngine {
           for (let i = 0; i < count; i++) {
             const offset = (i - (count - 1) / 2) * spread;
             const a = baseAngle + offset;
-            const speed = evo ? 680 : 520;
+            const speed = evo ? 920 : 720;
             this.projectiles.push({
               x: this.px,
               y: this.py,
@@ -1045,16 +1055,16 @@ export class GameEngine {
     if (blades) {
       const evo = blades.evolved;
       const lvl = blades.level;
-      const rotSpeed = (evo ? 5.6 : 2.8 + lvl * 0.42) / cdMult;
+      const rotSpeed = (evo ? 7.4 : 3.8 + lvl * 0.55) / cdMult;
       this.bladeAngle += rotSpeed * dt;
       const count = evo ? 8 : Math.min(6, 1 + lvl);
-      const orbitR = evo ? 112 : 76 + lvl * 6;
+      const orbitR = evo ? 116 : 80 + lvl * 6;
       const bladeR = evo ? 17 : 13;
       const dmg = (evo ? 42 : 16 + lvl * 6) * atkMult;
 
       blades.cd -= dt;
       if (blades.cd <= 0) {
-        blades.cd = 0.16;
+        blades.cd = 0.11;
         for (let i = 0; i < count; i++) {
           const a = this.bladeAngle + (i * Math.PI * 2) / count;
           const bx = this.px + Math.cos(a) * orbitR;
@@ -1079,7 +1089,7 @@ export class GameEngine {
       if (lightning.cd <= 0 && this.enemies.length > 0) {
         const evo = lightning.evolved;
         const lvl = lightning.level;
-        lightning.cd = (evo ? 0.65 : Math.max(0.95, 1.85 - lvl * 0.16)) * cdMult;
+        lightning.cd = (evo ? 0.45 : Math.max(0.68, 1.25 - lvl * 0.12)) * cdMult;
         const strikes = evo ? 5 : lvl >= 5 ? 4 : lvl >= 4 ? 3 : lvl >= 2 ? 2 : 1;
         const jumps = evo ? 6 : 2 + Math.floor(lvl * 0.9);
         const dmg = (evo ? 62 : 24 + lvl * 9) * atkMult;
@@ -1132,7 +1142,7 @@ export class GameEngine {
       if (nova.cd <= 0) {
         const evo = nova.evolved;
         const lvl = nova.level;
-        nova.cd = (evo ? 1.55 : Math.max(2.1, 3.5 - lvl * 0.26)) * cdMult;
+        nova.cd = (evo ? 1.1 : Math.max(1.45, 2.4 - lvl * 0.2)) * cdMult;
         const radius = evo ? 260 : 120 + lvl * 22;
         const dmg = (evo ? 85 : 28 + lvl * 12) * atkMult;
         this.rings.push({
@@ -1165,7 +1175,7 @@ export class GameEngine {
       if (missiles.cd <= 0 && this.enemies.length > 0) {
         const evo = missiles.evolved;
         const lvl = missiles.level;
-        missiles.cd = (evo ? 1.05 : Math.max(1.4, 2.5 - lvl * 0.2)) * cdMult;
+        missiles.cd = (evo ? 0.72 : Math.max(0.95, 1.75 - lvl * 0.15)) * cdMult;
         const count = evo ? 8 : lvl >= 5 ? 6 : lvl >= 4 ? 5 : lvl >= 2 ? 3 : 2;
         const dmg = (evo ? 68 : 32 + lvl * 10) * atkMult;
         const splash = evo ? 92 : 54 + lvl * 8;
@@ -1197,7 +1207,7 @@ export class GameEngine {
       if (this.frostTickTimer <= 0) {
         const evo = frost.evolved;
         const lvl = frost.level;
-        this.frostTickTimer = evo ? 0.25 : 0.4;
+        this.frostTickTimer = evo ? 0.16 : 0.28;
         const radius = evo ? 210 : 105 + lvl * 18;
         const dmg = (evo ? 26 : 8 + lvl * 4) * atkMult;
         for (const e of this.enemies) {
@@ -1229,8 +1239,8 @@ export class GameEngine {
           let diff = desired - cur;
           while (diff > Math.PI) diff -= Math.PI * 2;
           while (diff < -Math.PI) diff += Math.PI * 2;
-          const nextA = cur + Math.max(-5.5 * dt, Math.min(5.5 * dt, diff));
-          const spd = 340;
+          const nextA = cur + Math.max(-7.5 * dt, Math.min(7.5 * dt, diff));
+          const spd = 470;
           p.vx = Math.cos(nextA) * spd;
           p.vy = Math.sin(nextA) * spd;
         }
@@ -1435,7 +1445,7 @@ export class GameEngine {
     this.kills += 1;
     // Charge ultimate on kills
     if (this.ultActiveSec <= 0) {
-      const gain = e.kind === 'boss' ? 35 : e.kind === 'elite' ? 14 : 2.6;
+      const gain = e.kind === 'boss' ? 40 : e.kind === 'elite' ? 18 : 4.0;
       this.ultCharge = Math.min(100, this.ultCharge + gain);
     }
 
@@ -1542,7 +1552,7 @@ export class GameEngine {
         p.magnetized = true;
       }
       if (p.magnetized) {
-        const pullSpd = 520;
+        const pullSpd = 780;
         p.x += (dx / dist) * pullSpd * dt;
         p.y += (dy / dist) * pullSpd * dt;
       }
@@ -1561,7 +1571,7 @@ export class GameEngine {
       if (this.xp >= this.xpToNext) {
         this.xp -= this.xpToNext;
         this.level += 1;
-        this.xpToNext = Math.round(22 + this.level * 14 + Math.pow(this.level, 1.45) * 4);
+        this.xpToNext = Math.round(16 + this.level * 11 + Math.pow(this.level, 1.38) * 3);
         this.paused = true;
         platformSDK.gameplayStop();
         sfx.levelUp();
@@ -1719,6 +1729,7 @@ export class GameEngine {
       waveLabel: `WAVE ${waveNum}`,
       ultCharge: Math.floor(this.ultCharge),
       ultActiveSec: this.ultActiveSec,
+      gameSpeed: this.gameSpeed,
       weapons: Array.from(this.weapons.entries()).map(([id, w]) => ({
         id,
         level: w.level,

@@ -332,8 +332,8 @@ export const STAGES: StageDef[] = [
   {
     id: 1,
     name: 'Sector 01: Neon Outpost',
-    subtitle: '2:00 Survival · 2 Bosses',
-    durationSec: 120,
+    subtitle: '1:30 Fast Blitz · 2 Bosses',
+    durationSec: 90,
     hpMult: 1.0,
     dmgMult: 1.0,
     goldMult: 1.0,
@@ -343,8 +343,8 @@ export const STAGES: StageDef[] = [
   {
     id: 2,
     name: 'Sector 02: Crimson Foundry',
-    subtitle: '2:30 Survival · High Swarm Density',
-    durationSec: 150,
+    subtitle: '2:00 High-Speed Swarm',
+    durationSec: 120,
     hpMult: 1.55,
     dmgMult: 1.3,
     goldMult: 1.65,
@@ -354,8 +354,8 @@ export const STAGES: StageDef[] = [
   {
     id: 3,
     name: 'Sector 03: Void Singularity',
-    subtitle: '3:00 Survival · Apex Bosses',
-    durationSec: 180,
+    subtitle: '2:30 Hyper Apex Bosses',
+    durationSec: 150,
     hpMult: 2.35,
     dmgMult: 1.65,
     goldMult: 2.5,

@@ -344,6 +344,7 @@ export class GameUI {
             <div class="hud-wave">${h.waveLabel} · GOAL ${fmtTime(h.durationSec)}</div>
           </div>
           <div class="hud-right">
+            <button class="hud-speed-btn ${h.gameSpeed > 1 ? 'turbo' : ''}" data-action="cycle-speed" title="Toggle Game Speed [F]">⚡ ${h.gameSpeed}x</button>
             <button class="hud-icon-btn" data-action="toggle-sound" title="Toggle Sound">${sfx.isEnabled() ? '🔊' : '🔇'}</button>
             <button class="hud-icon-btn" data-action="pause-game" title="Pause">⏸️</button>
           </div>
@@ -396,7 +397,7 @@ export class GameUI {
             <div class="hp-fill" style="width:${hpPct}%"></div>
             <span>❤️ ${h.hp} / ${h.maxHp}</span>
           </div>
-          <div class="controls-hint">WASD / Drag to Move · [SPACE] Ultimate · Auto-Fire</div>
+          <div class="controls-hint">WASD / Drag · [SPACE] Ultimate · [F] Speed (${h.gameSpeed}x)</div>
         </div>
       </div>
       ${this.modalHtml}
@@ -864,6 +865,11 @@ export class GameUI {
         if (!this.engine.triggerUltimate()) {
           this.showToast('Ultimate still charging!');
         }
+        break;
+      }
+      case 'cycle-speed': {
+        const spd = this.engine.cycleGameSpeed();
+        this.showToast(`Combat Speed: ${spd}x`);
         break;
       }
       case 'claim-daily': {
