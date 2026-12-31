@@ -2056,6 +2056,9 @@ export class GameEngine {
       ctx.fillRect(0, 0, w, h);
     }
 
+    // Tactical Radar Minimap (shows enemy distribution, Elites, Bosses, and Chests)
+    this.renderMinimap(ctx, w, tSec);
+
     // Virtual Joystick Visual
     if (this.joyActive && !this.paused) {
       ctx.save();
@@ -2073,6 +2076,109 @@ export class GameEngine {
       ctx.fill();
       ctx.restore();
     }
+  }
+
+  private renderMinimap(ctx: CanvasRenderingContext2D, viewW: number, tSec: number) {
+    const r = viewW < 560 ? 44 : 54;
+    const cx = viewW - r - 14;
+    const cy = 76 + r;
+    const radarRange = 1100;
+    const scale = (r - 4) / radarRange;
+
+    ctx.save();
+
+    // Dark translucent radar disc
+    ctx.fillStyle = 'rgba(7, 12, 24, 0.78)';
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Subtle range rings & crosshairs
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.2)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.arc(cx, cy, r * 0.5, 0, Math.PI * 2);
+    ctx.moveTo(cx - r + 4, cy);
+    ctx.lineTo(cx + r - 4, cy);
+    ctx.moveTo(cx, cy - r + 4);
+    ctx.lineTo(cx, cy + r - 4);
+    ctx.stroke();
+
+    // Outer radar bezel
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.55)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Important pickups (Chests, Magnets, Medkits)
+    for (const p of this.pickups) {
+      if (p.kind !== 'chest' && p.kind !== 'magnet' && p.kind !== 'heal') continue;
+      let dx = (p.x - this.px) * scale;
+      let dy = (p.y - this.py) * scale;
+      const d = Math.hypot(dx, dy);
+      if (d > r - 5) {
+        if (p.kind !== 'chest') continue;
+        dx = (dx / d) * (r - 5);
+        dy = (dy / d) * (r - 5);
+      }
+      ctx.fillStyle = p.kind === 'chest' ? '#fbbf24' : p.kind === 'magnet' ? '#2dd4bf' : '#4ade80';
+      const sz = p.kind === 'chest' ? 5 : 3.2;
+      ctx.fillRect(cx + dx - sz * 0.5, cy + dy - sz * 0.5, sz, sz);
+    }
+
+    // Enemy distribution blips
+    const maxR = r - 4;
+    const maxR2 = maxR * maxR;
+    for (const e of this.enemies) {
+      let dx = (e.x - this.px) * scale;
+      let dy = (e.y - this.py) * scale;
+      const d2 = dx * dx + dy * dy;
+
+      if (e.kind === 'boss') {
+        if (d2 > maxR2) {
+          const d = Math.sqrt(d2);
+          dx = (dx / d) * maxR;
+          dy = (dy / d) * maxR;
+        }
+        const pulse = 5 + Math.sin(tSec * 10) * 1.5;
+        ctx.fillStyle = '#ef4444';
+        ctx.beginPath();
+        ctx.arc(cx + dx, cy + dy, pulse, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#fecaca';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+      } else if (e.kind === 'elite') {
+        if (d2 > maxR2) {
+          const d = Math.sqrt(d2);
+          dx = (dx / d) * maxR;
+          dy = (dy / d) * maxR;
+        }
+        ctx.fillStyle = '#facc15';
+        ctx.fillRect(cx + dx - 2.5, cy + dy - 2.5, 5, 5);
+      } else if (d2 <= maxR2) {
+        ctx.fillStyle = e.kind === 'shooter' ? '#38bdf8' : e.kind === 'charger' ? '#e879f9' : '#fb7185';
+        ctx.fillRect(cx + dx - 1.3, cy + dy - 1.3, 2.6, 2.6);
+      }
+    }
+
+    // Player center indicator (directional arrow)
+    const fa = Math.atan2(this.facingY, this.facingX);
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(fa);
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.moveTo(5, 0);
+    ctx.lineTo(-3.5, -3);
+    ctx.lineTo(-2, 0);
+    ctx.lineTo(-3.5, 3);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+
+    ctx.restore();
   }
 
   destroy() {
