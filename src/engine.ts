@@ -216,8 +216,11 @@ export class GameEngine {
   private joyDx = 0;
   private joyDy = 0;
 
-  // Ambient background stars
-  private bgStars: Array<{ x: number; y: number; r: number; a: number }> = [];
+  // Multi-layer deep-space cosmic backdrop
+  private bgStars: Array<{ x: number; y: number; r: number; a: number; color: string; depth: number; twinkle: number }> = [];
+  private bgNebulae: Array<{ x: number; y: number; size: number; key: 'nebula_cyan' | 'nebula_purple' | 'nebula_amber' }> = [];
+  private bgPlanets: Array<{ x: number; y: number; size: number; key: 'planet_ringed' | 'planet_crimson' | 'planet_ice' | 'planet_void'; depth: number }> = [];
+  private bgAsteroids: Array<{ x: number; y: number; size: number; key: 'asteroid_1' | 'asteroid_2'; rotSpd: number; phase: number }> = [];
 
   constructor(canvas: HTMLCanvasElement, callbacks: EngineCallbacks) {
     this.canvas = canvas;
@@ -226,12 +229,42 @@ export class GameEngine {
     this.ctx = ctx;
     this.callbacks = callbacks;
 
-    for (let i = 0; i < 110; i++) {
+    const starColors = ['#f8fafc', '#bae6fd', '#fde68a', '#e9d5ff', '#cbd5e1'];
+    for (let i = 0; i < 160; i++) {
+      const far = i < 110;
       this.bgStars.push({
-        x: Math.random() * 2000,
-        y: Math.random() * 2000,
-        r: 1 + Math.random() * 1.9,
-        a: 0.16 + Math.random() * 0.48,
+        x: Math.random() * 2200,
+        y: Math.random() * 2200,
+        r: far ? 1 + Math.random() * 1.4 : 1.6 + Math.random() * 1.8,
+        a: far ? 0.25 + Math.random() * 0.55 : 0.45 + Math.random() * 0.55,
+        color: starColors[i % starColors.length],
+        depth: far ? 0.12 : 0.3,
+        twinkle: Math.random() * Math.PI * 2,
+      });
+    }
+
+    this.bgNebulae = [
+      { x: 260, y: 240, size: 520, key: 'nebula_cyan' },
+      { x: 1180, y: 420, size: 580, key: 'nebula_purple' },
+      { x: 740, y: 1120, size: 540, key: 'nebula_amber' },
+      { x: 1620, y: 1380, size: 560, key: 'nebula_cyan' },
+    ];
+
+    this.bgPlanets = [
+      { x: 320, y: 290, size: 175, key: 'planet_ringed', depth: 0.16 },
+      { x: 1240, y: 360, size: 125, key: 'planet_crimson', depth: 0.14 },
+      { x: 760, y: 1080, size: 110, key: 'planet_ice', depth: 0.18 },
+      { x: 1660, y: 1220, size: 145, key: 'planet_void', depth: 0.15 },
+    ];
+
+    for (let i = 0; i < 12; i++) {
+      this.bgAsteroids.push({
+        x: Math.random() * 1800,
+        y: Math.random() * 1800,
+        size: 16 + Math.random() * 20,
+        key: i % 2 === 0 ? 'asteroid_1' : 'asteroid_2',
+        rotSpd: (Math.random() - 0.5) * 0.6,
+        phase: Math.random() * Math.PI * 2,
       });
     }
 
@@ -1768,19 +1801,53 @@ export class GameEngine {
     const w = window.innerWidth;
     const h = window.innerHeight;
 
-    ctx.fillStyle = '#070b14';
+    ctx.fillStyle = '#050812';
     ctx.fillRect(0, 0, w, h);
 
-    const camX = this.running ? this.px : Math.cos(tSec * 0.15) * 180;
-    const camY = this.running ? this.py : Math.sin(tSec * 0.12) * 140;
+    const camX = this.running ? this.px : Math.cos(tSec * 0.15) * 260;
+    const camY = this.running ? this.py : Math.sin(tSec * 0.12) * 200;
     const shakeX = this.shakeMag > 0 ? (Math.random() - 0.5) * this.shakeMag : 0;
     const shakeY = this.shakeMag > 0 ? (Math.random() - 0.5) * this.shakeMag : 0;
 
-    // Subtle neon tactical grid
-    const gridSize = 64;
+    // Layer 1: Cosmic Nebula Clouds (0.06x deep parallax)
+    const nebTile = 1900;
+    for (const nb of this.bgNebulae) {
+      const nx = (((nb.x - camX * 0.06) % nebTile) + nebTile) % nebTile - 260;
+      const ny = (((nb.y - camY * 0.06) % nebTile) + nebTile) % nebTile - 260;
+      if (nx > -nb.size && nx < w + nb.size && ny > -nb.size && ny < h + nb.size) {
+        ctx.drawImage(sprites.get(nb.key), nx - nb.size * 0.5, ny - nb.size * 0.5, nb.size, nb.size);
+      }
+    }
+
+    // Layer 2: Twinkling Multi-Depth Starfield (colored stars!)
+    for (const s of this.bgStars) {
+      const sx = (((s.x - camX * s.depth) % w) + w) % w;
+      const sy = (((s.y - camY * s.depth) % h) + h) % h;
+      const tw = 0.72 + 0.28 * Math.sin(tSec * 2.4 + s.twinkle);
+      ctx.globalAlpha = s.a * tw;
+      ctx.fillStyle = s.color;
+      ctx.fillRect(sx, sy, s.r, s.r);
+    }
+    ctx.globalAlpha = 1;
+
+    // Layer 3: Distant Planets & Ringed Gas Giants (0.14–0.18x parallax)
+    const planetTile = 1950;
+    for (const pl of this.bgPlanets) {
+      const px = (((pl.x - camX * pl.depth) % planetTile) + planetTile) % planetTile - 180;
+      const py = (((pl.y - camY * pl.depth) % planetTile) + planetTile) % planetTile - 180;
+      if (px > -pl.size && px < w + pl.size && py > -pl.size && py < h + pl.size) {
+        ctx.globalAlpha = 0.85;
+        ctx.drawImage(sprites.get(pl.key), px - pl.size * 0.5, py - pl.size * 0.5, pl.size, pl.size);
+      }
+    }
+    ctx.globalAlpha = 1;
+
+    // Layer 4: Faint Tactical Star-Chart Grid (subtle so cosmos shines!)
+    const gridSize = 80;
     const offsetX = ((-camX + shakeX) % gridSize + gridSize) % gridSize;
     const offsetY = ((-camY + shakeY) % gridSize + gridSize) % gridSize;
     ctx.strokeStyle = this.stage.gridColor;
+    ctx.globalAlpha = 0.42;
     ctx.lineWidth = 1;
     ctx.beginPath();
     for (let x = offsetX; x < w; x += gridSize) {
@@ -1792,14 +1859,21 @@ export class GameEngine {
       ctx.lineTo(w, y);
     }
     ctx.stroke();
+    ctx.globalAlpha = 1;
 
-    // Parallax ambient stars (fast fillRect batch instead of 110 arcs/frame)
-    ctx.fillStyle = '#94a3b8';
-    for (const s of this.bgStars) {
-      const sx = (((s.x - camX * 0.25) % w) + w) % w;
-      const sy = (((s.y - camY * 0.25) % h) + h) % h;
-      ctx.globalAlpha = s.a;
-      ctx.fillRect(sx, sy, s.r * 1.6, s.r * 1.6);
+    // Layer 5: Slowly Tumbling Space Asteroids (0.42x parallax)
+    const astTile = 1600;
+    ctx.globalAlpha = 0.38;
+    for (const ast of this.bgAsteroids) {
+      const ax = (((ast.x - camX * 0.42) % astTile) + astTile) % astTile - 80;
+      const ay = (((ast.y - camY * 0.42) % astTile) + astTile) % astTile - 80;
+      if (ax > -40 && ax < w + 40 && ay > -40 && ay < h + 40) {
+        ctx.save();
+        ctx.translate(ax, ay);
+        ctx.rotate(ast.phase + tSec * ast.rotSpd);
+        ctx.drawImage(sprites.get(ast.key), -ast.size * 0.5, -ast.size * 0.5, ast.size, ast.size);
+        ctx.restore();
+      }
     }
     ctx.globalAlpha = 1;
 

@@ -23,7 +23,16 @@ export type SpriteKey =
   | 'glow_gold'
   | 'glow_pink'
   | 'glow_red'
-  | 'glow_purple';
+  | 'glow_purple'
+  | 'planet_ringed'
+  | 'planet_crimson'
+  | 'planet_ice'
+  | 'planet_void'
+  | 'nebula_cyan'
+  | 'nebula_purple'
+  | 'nebula_amber'
+  | 'asteroid_1'
+  | 'asteroid_2';
 
 export type SpriteVariant = 'normal' | 'flash' | 'slow';
 
@@ -443,6 +452,211 @@ class SpriteAtlas {
         break;
       case 'glow_purple':
         canvas = this.createGlowOrb('#c084fc');
+        break;
+
+      case 'planet_ringed':
+        canvas = this.createCanvas(260, (ctx, r) => {
+          // Outer atmospheric halo
+          const halo = ctx.createRadialGradient(0, 0, r * 0.45, 0, 0, r * 0.95);
+          halo.addColorStop(0, 'rgba(56, 189, 248, 0.28)');
+          halo.addColorStop(1, 'rgba(56, 189, 248, 0)');
+          ctx.fillStyle = halo;
+          ctx.beginPath();
+          ctx.arc(0, 0, r * 0.95, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Back ring half
+          ctx.save();
+          ctx.rotate(-0.32);
+          ctx.strokeStyle = 'rgba(186, 230, 253, 0.42)';
+          ctx.lineWidth = 10;
+          ctx.beginPath();
+          ctx.ellipse(0, 0, r * 1.15, r * 0.28, 0, Math.PI, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+
+          // Planet sphere
+          const pg = ctx.createRadialGradient(-r * 0.22, -r * 0.22, r * 0.08, 0, 0, r * 0.62);
+          pg.addColorStop(0, '#bae6fd');
+          pg.addColorStop(0.45, '#0284c7');
+          pg.addColorStop(0.85, '#1e1b4b');
+          pg.addColorStop(1, '#090d1a');
+          ctx.fillStyle = pg;
+          ctx.beginPath();
+          ctx.arc(0, 0, r * 0.62, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Cloud bands clipped inside sphere
+          ctx.save();
+          ctx.beginPath();
+          ctx.arc(0, 0, r * 0.62, 0, Math.PI * 2);
+          ctx.clip();
+          ctx.fillStyle = 'rgba(224, 242, 254, 0.14)';
+          ctx.fillRect(-r, -r * 0.28, r * 2, r * 0.14);
+          ctx.fillRect(-r, r * 0.06, r * 2, r * 0.12);
+          ctx.restore();
+
+          // Front ring half
+          ctx.save();
+          ctx.rotate(-0.32);
+          ctx.strokeStyle = 'rgba(125, 211, 252, 0.65)';
+          ctx.lineWidth = 9;
+          ctx.beginPath();
+          ctx.ellipse(0, 0, r * 1.15, r * 0.28, 0, 0, Math.PI);
+          ctx.stroke();
+          ctx.strokeStyle = 'rgba(224, 242, 254, 0.45)';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.ellipse(0, 0, r * 0.96, r * 0.22, 0, 0, Math.PI);
+          ctx.stroke();
+          ctx.restore();
+        });
+        break;
+
+      case 'planet_crimson':
+        canvas = this.createCanvas(200, (ctx, r) => {
+          const halo = ctx.createRadialGradient(0, 0, r * 0.55, 0, 0, r * 1.05);
+          halo.addColorStop(0, 'rgba(249, 115, 22, 0.3)');
+          halo.addColorStop(1, 'rgba(249, 115, 22, 0)');
+          ctx.fillStyle = halo;
+          ctx.beginPath();
+          ctx.arc(0, 0, r * 1.05, 0, Math.PI * 2);
+          ctx.fill();
+
+          const pg = ctx.createRadialGradient(-r * 0.25, -r * 0.25, r * 0.1, 0, 0, r * 0.72);
+          pg.addColorStop(0, '#fdba74');
+          pg.addColorStop(0.4, '#ea580c');
+          pg.addColorStop(0.78, '#7f1d1d');
+          pg.addColorStop(1, '#1c0a0a');
+          ctx.fillStyle = pg;
+          ctx.beginPath();
+          ctx.arc(0, 0, r * 0.72, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Craters
+          ctx.fillStyle = 'rgba(15, 5, 5, 0.3)';
+          ctx.beginPath();
+          ctx.arc(-r * 0.18, -r * 0.1, r * 0.15, 0, Math.PI * 2);
+          ctx.arc(r * 0.2, r * 0.18, r * 0.11, 0, Math.PI * 2);
+          ctx.arc(r * 0.1, -r * 0.26, r * 0.08, 0, Math.PI * 2);
+          ctx.fill();
+        });
+        break;
+
+      case 'planet_ice':
+        canvas = this.createCanvas(180, (ctx, r) => {
+          const halo = ctx.createRadialGradient(0, 0, r * 0.55, 0, 0, r * 1.05);
+          halo.addColorStop(0, 'rgba(45, 212, 191, 0.28)');
+          halo.addColorStop(1, 'rgba(45, 212, 191, 0)');
+          ctx.fillStyle = halo;
+          ctx.beginPath();
+          ctx.arc(0, 0, r * 1.05, 0, Math.PI * 2);
+          ctx.fill();
+
+          const pg = ctx.createRadialGradient(-r * 0.22, -r * 0.25, r * 0.08, 0, 0, r * 0.7);
+          pg.addColorStop(0, '#ccfbf1');
+          pg.addColorStop(0.45, '#14b8a6');
+          pg.addColorStop(0.82, '#0f172a');
+          pg.addColorStop(1, '#060c18');
+          ctx.fillStyle = pg;
+          ctx.beginPath();
+          ctx.arc(0, 0, r * 0.7, 0, Math.PI * 2);
+          ctx.fill();
+        });
+        break;
+
+      case 'planet_void':
+        canvas = this.createCanvas(220, (ctx, r) => {
+          const acc = ctx.createRadialGradient(0, 0, r * 0.25, 0, 0, r * 1.05);
+          acc.addColorStop(0, 'rgba(251, 191, 36, 0.85)');
+          acc.addColorStop(0.35, 'rgba(192, 132, 252, 0.42)');
+          acc.addColorStop(0.75, 'rgba(99, 102, 241, 0.14)');
+          acc.addColorStop(1, 'rgba(0, 0, 0, 0)');
+          ctx.fillStyle = acc;
+          ctx.beginPath();
+          ctx.arc(0, 0, r * 1.05, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Dark event horizon core
+          ctx.fillStyle = '#03050a';
+          ctx.beginPath();
+          ctx.arc(0, 0, r * 0.36, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = 'rgba(253, 224, 71, 0.75)';
+          ctx.lineWidth = 2.5;
+          ctx.stroke();
+        });
+        break;
+
+      case 'nebula_cyan':
+        canvas = this.createCanvas(320, (ctx, r) => {
+          const g = ctx.createRadialGradient(-r * 0.15, -r * 0.1, 10, 0, 0, r * 1.1);
+          g.addColorStop(0, 'rgba(56, 189, 248, 0.18)');
+          g.addColorStop(0.5, 'rgba(99, 102, 241, 0.09)');
+          g.addColorStop(1, 'rgba(0, 0, 0, 0)');
+          ctx.fillStyle = g;
+          ctx.beginPath();
+          ctx.arc(0, 0, r * 1.1, 0, Math.PI * 2);
+          ctx.fill();
+        });
+        break;
+
+      case 'nebula_purple':
+        canvas = this.createCanvas(320, (ctx, r) => {
+          const g = ctx.createRadialGradient(r * 0.1, -r * 0.1, 10, 0, 0, r * 1.1);
+          g.addColorStop(0, 'rgba(192, 132, 252, 0.18)');
+          g.addColorStop(0.5, 'rgba(236, 72, 153, 0.08)');
+          g.addColorStop(1, 'rgba(0, 0, 0, 0)');
+          ctx.fillStyle = g;
+          ctx.beginPath();
+          ctx.arc(0, 0, r * 1.1, 0, Math.PI * 2);
+          ctx.fill();
+        });
+        break;
+
+      case 'nebula_amber':
+        canvas = this.createCanvas(320, (ctx, r) => {
+          const g = ctx.createRadialGradient(0, r * 0.1, 10, 0, 0, r * 1.1);
+          g.addColorStop(0, 'rgba(249, 115, 22, 0.16)');
+          g.addColorStop(0.5, 'rgba(239, 68, 68, 0.07)');
+          g.addColorStop(1, 'rgba(0, 0, 0, 0)');
+          ctx.fillStyle = g;
+          ctx.beginPath();
+          ctx.arc(0, 0, r * 1.1, 0, Math.PI * 2);
+          ctx.fill();
+        });
+        break;
+
+      case 'asteroid_1':
+        canvas = this.createCanvas(64, (ctx, r) => {
+          ctx.fillStyle = '#334155';
+          ctx.beginPath();
+          ctx.moveTo(r * 0.8, -r * 0.2);
+          ctx.lineTo(r * 0.3, -r * 0.8);
+          ctx.lineTo(-r * 0.6, -r * 0.5);
+          ctx.lineTo(-r * 0.8, r * 0.3);
+          ctx.lineTo(-r * 0.1, r * 0.75);
+          ctx.lineTo(r * 0.7, r * 0.45);
+          ctx.closePath();
+          ctx.fill();
+          ctx.strokeStyle = 'rgba(148, 163, 184, 0.35)';
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+        });
+        break;
+
+      case 'asteroid_2':
+        canvas = this.createCanvas(52, (ctx, r) => {
+          ctx.fillStyle = '#475569';
+          ctx.beginPath();
+          ctx.moveTo(r * 0.75, 0);
+          ctx.lineTo(r * 0.2, -r * 0.75);
+          ctx.lineTo(-r * 0.7, -r * 0.3);
+          ctx.lineTo(-r * 0.5, r * 0.65);
+          ctx.lineTo(r * 0.45, r * 0.6);
+          ctx.closePath();
+          ctx.fill();
+        });
         break;
     }
 
