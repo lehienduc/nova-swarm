@@ -295,13 +295,19 @@ export class GameEngine {
     const dx = e.clientX - this.joyOriginX;
     const dy = e.clientY - this.joyOriginY;
     const dist = Math.hypot(dx, dy);
-    const maxR = 54;
-    if (dist > 6) {
-      const clamped = Math.min(dist, maxR);
-      this.joyCurX = this.joyOriginX + (dx / dist) * clamped;
-      this.joyCurY = this.joyOriginY + (dy / dist) * clamped;
-      this.joyDx = dx / dist;
-      this.joyDy = dy / dist;
+    const maxR = 42;
+    if (dist > 3) {
+      const nx = dx / dist;
+      const ny = dy / dist;
+      // Floating follow-joystick: pull origin along with thumb so reversing direction is instant on mobile
+      if (dist > maxR) {
+        this.joyOriginX = e.clientX - nx * maxR;
+        this.joyOriginY = e.clientY - ny * maxR;
+      }
+      this.joyCurX = e.clientX;
+      this.joyCurY = e.clientY;
+      this.joyDx = nx;
+      this.joyDy = ny;
     } else {
       this.joyCurX = e.clientX;
       this.joyCurY = e.clientY;
@@ -2057,13 +2063,13 @@ export class GameEngine {
       ctx.fillStyle = 'rgba(15, 23, 42, 0.35)';
       ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.arc(this.joyOriginX, this.joyOriginY, 54, 0, Math.PI * 2);
+      ctx.arc(this.joyOriginX, this.joyOriginY, 42, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
 
       ctx.fillStyle = 'rgba(56, 189, 248, 0.85)';
       ctx.beginPath();
-      ctx.arc(this.joyCurX, this.joyCurY, 20, 0, Math.PI * 2);
+      ctx.arc(this.joyCurX, this.joyCurY, 18, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
     }

@@ -218,7 +218,7 @@ export class SaveManager {
 
     const maxHp = Math.round((120 + bonusHp) * (1 + hero.bonusHpPct / 100));
     const atkMult = 1 + atkPct / 100;
-    const moveSpeed = 275 * (1 + speedPct / 100);
+    const moveSpeed = 370 * (1 + speedPct / 100);
     const powerScore = Math.round(
       maxHp * 1.1 + atkMult * 180 + armor * 18 + critChance * 400 + speedPct * 3 + hero.bonusHastePct * 5
     );
