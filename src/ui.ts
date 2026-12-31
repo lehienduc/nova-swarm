@@ -681,18 +681,6 @@ export class GameUI {
             }).join('')}
           </div>
 
-          <div class="battle-cta-row">
-            <button class="btn-play" data-action="start-run">
-              <span class="btn-play-main">DEPLOY AS ${hero.name.toUpperCase()}</span>
-              <span class="btn-play-sub">⚡ 5 Energy · ${stage.name}</span>
-            </button>
-            ${
-              dailyReady
-                ? `<button class="btn-daily" data-action="claim-daily">🎁 Daily Gift (+100 💎 & +500 🪙)</button>`
-                : ''
-            }
-          </div>
-
           <div class="record-strip">
             <span>Callsign: <b>${st.callsign}</b></span>
             <span>Best Score: <b>${fmtNum(st.stats.bestScore || 0)}</b></span>
@@ -962,6 +950,24 @@ export class GameUI {
       `;
     }
 
+    const selectedStage = STAGES.find((s) => s.id === st.selectedStage) || STAGES[0];
+    const battleStickyFooter =
+      this.activeTab === 'battle'
+        ? `
+        <div class="battle-sticky-footer">
+          ${
+            dailyReady
+              ? `<button class="btn-daily-compact" data-action="claim-daily">🎁 Daily Gift (+100💎)</button>`
+              : ''
+          }
+          <button class="btn-play" data-action="start-run">
+            <span class="btn-play-main">DEPLOY AS ${hero.name.toUpperCase()}</span>
+            <span class="btn-play-sub">⚡ 5 Energy · ${selectedStage.name}</span>
+          </button>
+        </div>
+      `
+        : '';
+
     this.root.innerHTML = `
       <div class="lobby-shell">
         <header class="top-bar">
@@ -972,6 +978,7 @@ export class GameUI {
         </header>
 
         <main class="lobby-content">${body}</main>
+        ${battleStickyFooter}
 
         <nav class="bottom-nav">
           <button class="nav-btn ${this.activeTab === 'shop' ? 'active' : ''}" data-action="switch-tab" data-tab="shop">
