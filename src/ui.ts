@@ -32,6 +32,15 @@ function fmtNum(n: number): string {
   return n.toLocaleString();
 }
 
+function fmtAgo(iso?: string): string {
+  if (!iso) return '';
+  const diffSec = Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 1000));
+  if (diffSec < 60) return 'just now';
+  if (diffSec < 3600) return `${Math.floor(diffSec / 60)}m ago`;
+  if (diffSec < 86400) return `${Math.floor(diffSec / 3600)}h ago`;
+  return `${Math.floor(diffSec / 86400)}d ago`;
+}
+
 export class GameUI {
   private root: HTMLElement;
   private save: SaveManager;
@@ -897,16 +906,27 @@ export class GameUI {
           </div>
 
           <div class="lb-table">
-            ${entries
-              .slice(0, 15)
-              .map((row, idx) => {
-                const h = HEROES[row.hero_id] || HEROES.nova;
-                const medal = idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : `#${idx + 1}`;
-                return `
-                  <div class="lb-row ${row.isLocalPlayer || row.callsign === st.callsign ? 'me' : ''}">
+            ${
+              entries.length === 0
+                ? `<div class="lb-empty">No runs recorded yet. Deploy to claim #1!</div>`
+                : entries
+                    .slice(0, 20)
+                    .map((row, idx) => {
+                      const h = HEROES[row.hero_id] || HEROES.nova;
+                      const medal = idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : `#${idx + 1}`;
+                      const isMe =
+                        Boolean(row.isLocalPlayer) ||
+                        (row.player_id ? row.player_id === st.playerId : row.callsign === st.callsign);
+                      const ago = fmtAgo(row.created_at);
+                      return `
+                  <div class="lb-row ${isMe ? 'me' : ''}">
                     <span class="lb-rank">${medal}</span>
                     <div class="lb-player">
-                      <strong>${row.callsign}</strong>
+                      <div class="lb-name-row">
+                        <strong>${row.callsign}</strong>
+                        ${isMe ? `<span class="you-pill">YOU</span>` : ''}
+                        ${ago ? `<span class="lb-ago">${ago}</span>` : ''}
+                      </div>
                       <small>${h.ultimateIcon} ${h.name} · CH.${row.stage_id} · 💀${fmtNum(row.kills)}</small>
                     </div>
                     <div class="lb-score">
@@ -915,8 +935,9 @@ export class GameUI {
                     </div>
                   </div>
                 `;
-              })
-              .join('')}
+                    })
+                    .join('')
+            }
           </div>
         </div>
       `;

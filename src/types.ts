@@ -148,6 +148,7 @@ export interface StageDef {
 
 export interface LeaderboardEntry {
   id: string;
+  player_id?: string;
   callsign: string;
   hero_id: HeroId;
   stage_id: number;

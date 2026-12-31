@@ -139,18 +139,31 @@ class LeaderboardService {
     return headers;
   }
 
+  private deduplicateBestPerPlayer(rows: LeaderboardEntry[]): LeaderboardEntry[] {
+    const seen = new Set<string>();
+    const out: LeaderboardEntry[] = [];
+    for (const r of rows) {
+      if (r.player_id && r.player_id.startsWith('seed_')) continue;
+      const key = r.player_id || r.callsign;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      out.push(r);
+    }
+    return out;
+  }
+
   async fetchTop(limit = 25): Promise<LeaderboardEntry[]> {
     const cfg = this.getSupabaseConfig();
     if (!cfg) {
       this.mode = 'local';
-      this.entries = this.loadLocal().slice(0, limit);
+      this.entries = this.deduplicateBestPerPlayer(this.loadLocal()).slice(0, limit);
       return this.entries;
     }
 
     this.loading = true;
     try {
       const res = await fetch(
-        `${cfg.url}/rest/v1/leaderboard_entries?select=*&order=score.desc&limit=${limit}`,
+        `${cfg.url}/rest/v1/leaderboard_entries?select=*&order=score.desc&limit=100`,
         {
           headers: this.buildHeaders(cfg.anonKey),
         }
@@ -158,12 +171,12 @@ class LeaderboardService {
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const rows = (await res.json()) as LeaderboardEntry[];
       this.mode = 'supabase';
-      this.entries = rows;
-      return rows;
+      this.entries = this.deduplicateBestPerPlayer(rows).slice(0, limit);
+      return this.entries;
     } catch {
       // Fall back to local cache gracefully
       this.mode = 'local';
-      this.entries = this.loadLocal().slice(0, limit);
+      this.entries = this.deduplicateBestPerPlayer(this.loadLocal()).slice(0, limit);
       return this.entries;
     } finally {
       this.loading = false;
@@ -182,6 +195,7 @@ class LeaderboardService {
   }): Promise<void> {
     const entry: LeaderboardEntry = {
       id: `${payload.playerId}_${Date.now()}`,
+      player_id: payload.playerId,
       callsign: payload.callsign.trim().slice(0, 18) || 'COMMANDER',
       hero_id: payload.heroId,
       stage_id: payload.stageId,
